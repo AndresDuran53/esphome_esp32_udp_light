@@ -44,7 +44,52 @@ static void send_packet(uint16_t port, const std::vector<uint8_t> &data) {
   close(fd);
 }
 
+static void test_new_effect_starts_black() {
+  wifi::WiFiComponent wifi;
+  wifi.connected = false;
+  wifi::global_wifi_component = &wifi;
+  light::AddressableLightState state;
+  light::AddressableLight strip(4);
+  UDPStripLightComponent parent;
+  parent.set_strip(&state);
+  UDPStripLightEffect audio("Audio", &parent, UDPSource::AUDIO);
+  UDPStripLightEffect wled("WLED", &parent, UDPSource::WLED);
+  UDPStripLightEffect video("Video", &parent, UDPSource::VIDEO);
+  audio.init(&state, &strip);
+  wled.init(&state, &strip);
+  video.init(&state, &strip);
+  const Color normal(8, 9, 10);
+
+  for (auto *effect : {&audio, &wled, &video}) {
+    strip.all() = Color(10, 20, 30, 40);
+    effect->start_internal();
+    const unsigned previous_shows = strip.shows;
+    effect->apply(strip, normal);
+    for (const auto &pixel : strip.pixels)
+      assert(pixel == Color::BLACK);
+    assert(strip.shows == previous_shows + 1);
+    effect->apply(strip, normal);
+    assert(strip.shows == previous_shows + 1);
+    effect->stop();
+  }
+
+  state.current_values.on = false;
+  strip.all() = Color(10, 20, 30);
+  wled.start_internal();
+  const unsigned previous_shows = strip.shows;
+  wled.apply(strip, normal);
+  assert(strip.pixels[0] == Color(10, 20, 30));
+  assert(strip.shows == previous_shows);
+  state.current_values.on = true;
+  wled.apply(strip, normal);
+  assert(strip.pixels[0] == Color::BLACK);
+  assert(strip.shows == previous_shows + 1);
+  wled.stop();
+  wifi::global_wifi_component = nullptr;
+}
+
 int main() {
+  test_new_effect_starts_black();
   wifi::WiFiComponent wifi;
   wifi::global_wifi_component = &wifi;
   light::AddressableLightState state;
@@ -64,9 +109,10 @@ int main() {
 
   audio.start_internal();
   audio.apply(strip, normal);
+  const unsigned initial_shows = strip.shows;
   send_packet(video_port, {1, 2, 3});
   audio.apply(strip, normal);
-  assert(strip.shows == 0);
+  assert(strip.shows == initial_shows);
   send_packet(audio_port, {1, 2, 3, 4, 5, 6});
   audio.apply(strip, normal);
   assert(strip.pixels[0] == Color(1, 2, 3) && strip.pixels[1] == Color(4, 5, 6));
@@ -104,6 +150,8 @@ int main() {
 
   video.start_internal();
   video.apply(strip, normal);
+  for (const auto &pixel : strip.pixels)
+    assert(pixel == Color::BLACK);
   send_packet(audio_port, {99, 99, 99});
   send_packet(video_port, {20, 21, 22});
   video.apply(strip, normal);
@@ -118,6 +166,8 @@ int main() {
 
   wled.start_internal();
   wled.apply(strip, normal);
+  for (const auto &pixel : strip.pixels)
+    assert(pixel == Color::BLACK);
   send_packet(wled_port, {2, 1, 255, 0, 0});
   wled.apply(strip, normal);
   assert(strip.pixels[0] == Color(255, 0, 0) && strip.pixels[1] == Color::BLACK);

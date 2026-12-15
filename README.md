@@ -49,7 +49,8 @@ Ports must be distinct and in the range 1-65535. Effects can specify `udp_id`
 when there is more than one `esp32_udp_light` component; each effect must be
 attached to its component's `light_id`. Each effect also supports ESPHome's
 `name` option. Only the selected effect listens, and a native ESPHome effect
-can take over normally. UDP never turns on an off light.
+can take over normally. On activation, each UDP effect clears the strip to
+black before receiving new data. UDP never turns on an off light.
 
 The WLED effect supports [UDP Realtime](https://kno.wled.ge/interfaces/udp-realtime/)
 WARLS, DRGB, DRGBW and DNRGB (types 1-4), plus DNRGBW (type 5, supported by

@@ -61,6 +61,7 @@ class UDPStripLightEffect : public light::AddressableLightEffect {
   bool realtime_active_{false};
   bool valid_light_{false};
   bool warning_logged_{false};
+  bool clear_on_apply_{false};
 };
 
 }  // namespace esp32_udp_light

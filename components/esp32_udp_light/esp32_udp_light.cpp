@@ -28,6 +28,7 @@ void UDPStripLightEffect::start() {
   this->valid_light_ = this->state_ == this->parent_->strip();
   this->retry_pending_ = false;
   this->realtime_active_ = false;
+  this->clear_on_apply_ = true;
   if (!this->valid_light_)
     ESP_LOGE(TAG, "UDP effect must be configured on the light specified by light_id");
 }
@@ -100,6 +101,12 @@ void UDPStripLightEffect::apply(light::AddressableLight &it, const Color &curren
     this->retry_pending_ = false;
     this->realtime_active_ = false;
     return;
+  }
+
+  if (this->clear_on_apply_) {
+    it.all() = Color::BLACK;
+    it.schedule_show();
+    this->clear_on_apply_ = false;
   }
 
   const uint32_t now = millis();
