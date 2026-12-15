@@ -1,30 +1,35 @@
 ![GitHub release (latest SemVer)](https://img.shields.io/github/v/release/AndresDuran53/zarus-network-controller?sort=semver)
 ![GitHub Tag (latest SemVer)](https://img.shields.io/github/v/tag/AndresDuran53/zarus-network-controller?sort=semver)
 
-<img  width="480" src="media/iot_banner_esphome.png">
+<img width="480" src="media/iot_banner_esphome.png">
 
 # ESP32 UDP Light Adapter
 
-This component allows an ESPHome device to receive RGB data via UDP and control an addressable LED strip in real time. It is designed for integration with software like LEDFx, music visualization tools, or any controller that sends raw RGB data over UDP.
+This ESPHome external component receives UDP pixel data for an addressable light.
+Select one of its effects in ESPHome or Home Assistant to listen to that source:
 
-## Installation
+| Effect | Protocol | Default UDP port |
+| --- | --- | --- |
+| WLED | WLED UDP Realtime | 21324 |
+| Audio-Source | Raw RGB, e.g. LedFX | 21325 |
+| Video-Source | Raw RGB, e.g. LedFX | 21326 |
 
-To use this external component in your ESPHome configuration, add the following to your `yaml` file:
+## Configuration
 
 ```yaml
 external_components:
-  source:
-    type: git
-    url: https://github.com/AndresDuran53/esphome_esp32_udp_light
-  components: [esp32_udp_light]
+  - source:
+      type: git
+      url: https://github.com/AndresDuran53/esphome_esp32_udp_light
+    components: [esp32_udp_light]
 
-# Component configuration
 esp32_udp_light:
   id: my_udp_adapter
-  port: 21324  # UDP port to listen for RGB data
   light_id: led_strip
+  wled_port: 21324   # optional
+  audio_port: 21325  # optional
+  video_port: 21326  # optional
 
-# Your LED strip
 light:
   - platform: esp32_rmt_led_strip
     id: led_strip
@@ -34,31 +39,52 @@ light:
     num_leds: 61
     rgb_order: GRB
     effects:
-      - addressable_lambda:
-          name: "UDP Effect"
-          lambda: |-
-            if (initial_run) {
-              it.all() = Color::BLACK;
-              return;
-            }
-            id(my_udp_adapter).set_effect_active(true);
+      - udp_wled:
+      - udp_audio:
+      - udp_video:
+      - addressable_rainbow:
 ```
 
-## Usage
+Ports must be distinct and in the range 1-65535. Effects can specify `udp_id`
+when there is more than one `esp32_udp_light` component; each effect must be
+attached to its component's `light_id`. Each effect also supports ESPHome's
+`name` option. Only the selected effect listens, and a native ESPHome effect
+can take over normally. UDP never turns on an off light.
 
-Once configured, the component will create a UDP server that listens on the specified port. Any device or software (such as LEDFx) that sends RGB data (3 bytes per LED) to the ESP32 will be able to control the LED strip in real time.
+The WLED effect supports [UDP Realtime](https://kno.wled.ge/interfaces/udp-realtime/)
+WARLS, DRGB, DRGBW and DNRGB (types 1-4), plus DNRGBW (type 5, supported by
+current WLED firmware). It does not support WLED Notifier or other protocols
+such as DDP. The WLED timeout is in seconds; 255 holds indefinitely
+and 0 ends realtime immediately. On timeout, the light returns to its normal
+solid color while the WLED effect remains selected and listens for new frames.
+Partial WLED updates start from black when entering realtime.
 
-This component is compatible with:
-- LEDFx
-- Other controllers or software that send RGB data via UDP
-- Music/video light synchronization tools
+Audio and video use headerless RGB byte triples starting at LED 0, with no
+timeout. Short frames leave the remaining pixels unchanged. The maximum
+accepted raw frame is 2046 bytes (682 RGB pixels); larger datagrams and
+incomplete RGB triples are rejected. WLED frames must conform to the
+documented packet sizes.
 
-## Configuration Parameters
+## Migration from the legacy component
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| port      | int  | Yes      | UDP port to listen on |
-| light_id  | id   | Yes      | ID of the addressable LED strip |
+Replace the old `addressable_lambda` named `UDP Effect` and its
+`set_effect_active()` call with `udp_audio` or `udp_video`. The old `port`
+option is accepted as an alias for `audio_port`, but cannot be used together
+with it. If that port is 21324, set `wled_port` to a different unused port.
+The old lambda cannot provide the effect lifecycle needed for exclusive UDP
+control, so it is not automatically converted.
+
+## Host tests
+
+The host test uses socket and ESPHome test doubles and does not replace testing
+on an ESP32:
+
+```sh
+g++ -std=c++17 -Wall -Wextra -Werror -Itests/stubs \
+  -Icomponents/esp32_udp_light tests/udp_effect_test.cpp \
+  components/esp32_udp_light/esp32_udp_light.cpp -o /tmp/udp_effect_test
+/tmp/udp_effect_test
+```
 
 ## License
 
