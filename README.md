@@ -60,11 +60,37 @@ and 0 ends realtime immediately. On timeout, the light returns to its normal
 solid color while the WLED effect remains selected and listens for new frames.
 Partial WLED updates start from black when entering realtime.
 
+For WLED realtime packets with pixel data, the accepted limits are:
+
+| Type | Protocol | Header | Max. LEDs per packet | Max. packet size |
+| --- | --- | ---: | ---: | ---: |
+| 1 | WARLS | 2 bytes | 255 | 1022 bytes |
+| 2 | DRGB | 2 bytes | 490 | 1472 bytes |
+| 3 | DRGBW | 2 bytes | 367 | 1470 bytes |
+| 4 | DNRGB | 4 bytes | 489 | 1471 bytes |
+| 5 | DNRGBW | 4 bytes | 367 | 1472 bytes |
+
+Packet sizes include the header and pixel data, not UDP/IP headers. DNRGB and
+DNRGBW include a starting LED index, so multiple packets can address a longer
+strip. A packet with timeout 0 ends realtime without processing pixel data.
+
 Audio and video use headerless RGB byte triples starting at LED 0, with no
 timeout. Short frames leave the remaining pixels unchanged. The maximum
 accepted raw frame is 2046 bytes (682 RGB pixels); larger datagrams and
 incomplete RGB triples are rejected. WLED frames must conform to the
 documented packet sizes.
+
+For UAL/Hyperion senders using raw RGB, select **Video-Source** and send to
+`video_port` (21326 by default). WLED's Hyperion/raw RGB listener conventionally
+uses port **19446**, but this component does not listen on it automatically.
+If the sender requires that port, set `video_port: 19446`. Changing the port
+does not change the protocol: the WLED effect expects WLED realtime headers.
+The raw format must be configured on the sender; other UAL/Hyperion protocols
+are not supported by Video-Source.
+
+Each configured `esp32_udp_light` instance reserves a 2049-byte receive buffer,
+even when its effect is inactive. Multiple instances therefore increase RAM
+use by that amount per instance, plus other component state.
 
 ## Migration from the legacy component
 

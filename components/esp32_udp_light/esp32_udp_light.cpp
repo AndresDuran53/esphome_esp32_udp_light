@@ -128,6 +128,7 @@ void UDPStripLightEffect::apply(light::AddressableLight &it, const Color &curren
 
   for (unsigned i = 0; i < MAX_PACKETS_PER_LOOP; i++) {
     uint8_t *buffer = this->parent_->buffer();
+    errno = 0;
     const int received = recvfrom(this->socket_fd_, buffer, UDPStripLightComponent::BUFFER_SIZE + 1, 0, nullptr, nullptr);
     if (received < 0) {
       if (errno != EWOULDBLOCK && errno != EAGAIN) {
